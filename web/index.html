@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order Packs Calculator</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --error: #dc2626;
+      --success: #16a34a;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    .description {
+      color: var(--text-muted);
+      font-size: 0.938rem;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      margin-bottom: 1rem;
+    }
+
+    .pack-sizes {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      text-align: center;
+      margin-bottom: 1.5rem;
+    }
+
+    .form-group {
+      margin-bottom: 1rem;
+    }
+
+    label {
+      display: block;
+      font-weight: 500;
+      margin-bottom: 0.5rem;
+      font-size: 0.938rem;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      font-size: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      transition: border-color 0.2s;
+    }
+
+    input[type="number"]:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    input[type="number"].invalid {
+      border-color: var(--error);
+    }
+
+    .hint {
+      font-size: 0.813rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+    }
+
+    .hint.error {
+      color: var(--error);
+    }
+
+    button {
+      width: 100%;
+      padding: 0.875rem 1rem;
+      font-size: 1rem;
+      font-weight: 600;
+      color: white;
+      background: var(--primary);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .result {
+      display: none;
+    }
+
+    .result.visible {
+      display: block;
+    }
+
+    .result-header {
+      font-weight: 600;
+      margin-bottom: 1rem;
+      color: var(--success);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.938rem;
+    }
+
+    th, td {
+      padding: 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      font-weight: 600;
+      color: var(--text-muted);
+      font-size: 0.813rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    td {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .totals {
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 2px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      text-align: center;
+    }
+
+    .total-item {
+      font-size: 0.813rem;
+    }
+
+    .total-value {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .total-label {
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+    }
+
+    .error-msg {
+      display: none;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: var(--error);
+      padding: 1rem;
+      border-radius: 8px;
+      font-size: 0.938rem;
+    }
+
+    .error-msg.visible {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Order Packs Calculator</h1>
+      <p class="description">Calculate the optimal packs needed for your order</p>
+    </header>
+
+    <div class="pack-sizes" id="packSizes">Loading pack sizes...</div>
+
+    <div class="card">
+      <form id="calcForm">
+        <div class="form-group">
+          <label for="items">Number of Items</label>
+          <input
+            type="number"
+            id="items"
+            name="items"
+            inputmode="numeric"
+            min="1"
+            max="1000000"
+            step="1"
+            placeholder="Enter quantity"
+            required
+          >
+          <p class="hint" id="hint">Must be a positive number</p>
+        </div>
+        <button type="submit" id="submitBtn">Calculate</button>
+      </form>
+    </div>
+
+    <div class="error-msg" id="errorMsg"></div>
+
+    <div class="card result" id="result">
+      <p class="result-header">Packs Required</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Size</th>
+            <th>Count</th>
+            <th>Subtotal</th>
+          </tr>
+        </thead>
+        <tbody id="packsTable"></tbody>
+      </table>
+      <div class="totals">
+        <div class="total-item">
+          <div class="total-value" id="totalItems">-</div>
+          <div class="total-label">Total Items</div>
+        </div>
+        <div class="total-item">
+          <div class="total-value" id="totalPacks">-</div>
+          <div class="total-label">Total Packs</div>
+        </div>
+        <div class="total-item">
+          <div class="total-value" id="oversupply">-</div>
+          <div class="total-label">Oversupply</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('calcForm');
+    const itemsInput = document.getElementById('items');
+    const submitBtn = document.getElementById('submitBtn');
+    const hint = document.getElementById('hint');
+    const errorMsg = document.getElementById('errorMsg');
+    const result = document.getElementById('result');
+    const packsTable = document.getElementById('packsTable');
+    const packSizesEl = document.getElementById('packSizes');
+
+    const MAX_ITEMS = 1_000_000;
+    let isLoading = false;
+
+    // Load pack sizes on startup
+    async function loadPackSizes() {
+      try {
+        const res = await fetch('/api/pack-sizes');
+        if (!res.ok) throw new Error('Failed to load');
+        const data = await res.json();
+        packSizesEl.textContent = `Pack sizes: ${data.pack_sizes.join(', ')}`;
+      } catch (e) {
+        packSizesEl.textContent = 'Pack sizes: unavailable';
+      }
+    }
+
+    // Validate input
+    function validate() {
+      const value = Number(itemsInput.value);
+      const isInt = Number.isInteger(value);
+      const isValid = isInt && value >= 1 && value <= MAX_ITEMS;
+
+      itemsInput.classList.toggle('invalid', itemsInput.value && !isValid);
+      hint.classList.toggle('error', itemsInput.value && !isValid);
+
+      if (!itemsInput.value) {
+        hint.textContent = 'Must be a positive number';
+      } else if (!isInt) {
+        hint.textContent = 'Please enter a whole number';
+      } else if (value < 1) {
+        hint.textContent = 'Please enter a number greater than 0';
+      } else if (value > MAX_ITEMS) {
+        hint.textContent = `Max allowed is ${MAX_ITEMS.toLocaleString()}`;
+      } else {
+        hint.textContent = 'Looks good';
+        hint.classList.remove('error');
+      }
+
+      return isValid;
+    }
+
+    // Sync button state
+    function syncButton() {
+      if (isLoading) return;
+      submitBtn.disabled = !validate();
+    }
+
+    // Set loading state
+    function setLoading(loading) {
+      isLoading = loading;
+      submitBtn.disabled = loading || !validate();
+      submitBtn.textContent = loading ? 'Calculating...' : 'Calculate';
+    }
+
+    // Show error
+    function showError(msg) {
+      errorMsg.textContent = msg;
+      errorMsg.classList.add('visible');
+      result.classList.remove('visible');
+    }
+
+    // Show result
+    function showResult(data) {
+      errorMsg.classList.remove('visible');
+
+      // Build table rows safely (avoid innerHTML with user data)
+      packsTable.innerHTML = '';
+      for (const p of data.packs) {
+        const tr = document.createElement('tr');
+
+        const tdSize = document.createElement('td');
+        tdSize.textContent = Number(p.size).toLocaleString();
+
+        const tdCount = document.createElement('td');
+        tdCount.textContent = String(p.count);
+
+        const tdSubtotal = document.createElement('td');
+        tdSubtotal.textContent = Number(p.size * p.count).toLocaleString();
+
+        tr.append(tdSize, tdCount, tdSubtotal);
+        packsTable.appendChild(tr);
+      }
+
+      // Update totals
+      document.getElementById('totalItems').textContent = data.total_items.toLocaleString();
+      document.getElementById('totalPacks').textContent = data.total_packs;
+      document.getElementById('oversupply').textContent = data.oversupply.toLocaleString();
+
+      result.classList.add('visible');
+    }
+
+    // Handle form submit
+    async function handleSubmit(e) {
+      e.preventDefault();
+
+      if (isLoading || !validate()) return;
+
+      setLoading(true);
+      errorMsg.classList.remove('visible');
+      result.classList.remove('visible');
+
+      try {
+        const res = await fetch('/api/calculate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: Number(itemsInput.value) })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          const retryAfter = res.headers.get('Retry-After');
+          const base = data?.error || 'Request failed';
+          const extra = retryAfter ? ` (try again in ${retryAfter}s)` : '';
+          throw new Error(base + extra);
+        }
+
+        showResult(data);
+      } catch (e) {
+        const msg = e.message.includes('Failed to fetch')
+          ? 'Backend unavailable. Is the server running?'
+          : e.message;
+        showError(msg);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // Event listeners
+    itemsInput.addEventListener('input', syncButton);
+    form.addEventListener('submit', handleSubmit);
+
+    // Init
+    loadPackSizes();
+    syncButton();
+  </script>
+</body>
+</html>
