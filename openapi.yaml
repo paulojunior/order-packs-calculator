@@ -1,0 +1,231 @@
+openapi: 3.0.3
+info:
+  title: Order Packs API
+  description: |
+    API for calculating optimal pack combinations for orders.
+
+    ## Optimization Rules
+    1. **Minimize total shipped items** - avoid unnecessary oversupply
+    2. **Minimize number of packs** - given rule #1 is satisfied
+
+    ## Example
+    For pack sizes [250, 500, 1000, 2000, 5000] and an order of 251 items:
+    - Result: 1x 500-pack (500 items total, 249 oversupply)
+    - Why not 2x 250? Same total items, but 1 pack beats 2 packs.
+  version: 1.0.0
+  contact:
+    name: API Support
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+
+paths:
+  /api/calculate:
+    post:
+      summary: Calculate optimal pack combination
+      description: |
+        Given a number of items, calculates the optimal combination of packs
+        that minimizes oversupply and number of packs.
+      operationId: calculatePacks
+      tags:
+        - Packs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalculateRequest'
+            examples:
+              simple:
+                summary: Simple order
+                value:
+                  items: 251
+              large:
+                summary: Large order
+                value:
+                  items: 12001
+              edge_case:
+                summary: Very large order
+                value:
+                  items: 500000
+      responses:
+        '200':
+          description: Successful calculation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalculateResponse'
+              examples:
+                simple:
+                  summary: Simple order result
+                  value:
+                    packs:
+                      - size: 500
+                        count: 1
+                    total_items: 500
+                    total_packs: 1
+                    oversupply: 249
+                large:
+                  summary: Large order result
+                  value:
+                    packs:
+                      - size: 5000
+                        count: 2
+                      - size: 2000
+                        count: 1
+                      - size: 250
+                        count: 1
+                    total_items: 12250
+                    total_packs: 4
+                    oversupply: 249
+        '400':
+          description: Invalid request (bad input)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalid_body:
+                  summary: Malformed JSON or validation error
+                  value:
+                    error: "invalid request body"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "internal server error"
+        '429':
+          description: Too many requests (rate limited)
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying
+              schema:
+                type: integer
+                example: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "too many requests, try again later"
+
+  /api/pack-sizes:
+    get:
+      summary: Get configured pack sizes
+      description: Returns the list of available pack sizes configured on the server.
+      operationId: getPackSizes
+      tags:
+        - Configuration
+      responses:
+        '200':
+          description: List of pack sizes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackSizesResponse'
+              example:
+                pack_sizes: [250, 500, 1000, 2000, 5000]
+
+components:
+  schemas:
+    CalculateRequest:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000000
+          description: Number of items to order (max 1,000,000)
+          example: 251
+
+    CalculateResponse:
+      type: object
+      required:
+        - packs
+        - total_items
+        - total_packs
+        - oversupply
+      properties:
+        packs:
+          type: array
+          description: List of packs in the optimal combination, sorted by size descending
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/PackItem'
+        total_items:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Total number of items shipped (may exceed requested amount)
+          example: 500
+        total_packs:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Total number of packs used
+          example: 1
+        oversupply:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Number of extra items shipped (total_items - requested items)
+          example: 249
+
+    PackItem:
+      type: object
+      required:
+        - size
+        - count
+      properties:
+        size:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Size of the pack
+          example: 500
+        count:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Number of packs of this size
+          example: 1
+
+    PackSizesResponse:
+      type: object
+      required:
+        - pack_sizes
+      properties:
+        pack_sizes:
+          type: array
+          description: Available pack sizes
+          minItems: 1
+          items:
+            type: integer
+            format: int32
+            minimum: 1
+          example: [250, 500, 1000, 2000, 5000]
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Error message describing what went wrong
+          example: "invalid request body"
+
+tags:
+  - name: Packs
+    description: Pack calculation operations
+  - name: Configuration
+    description: Server configuration endpoints
